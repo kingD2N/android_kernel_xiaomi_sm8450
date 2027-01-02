@@ -30,6 +30,16 @@ suspend_state_t pm_suspend_target_state;
 #define list_for_each_entry_rcu_locked(pos, head, member) \
 	list_for_each_entry_rcu(pos, head, member, \
 		srcu_read_lock_held(&wakeup_srcu))
+
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+#include "boeffla_wl_blocker.h"
+
+char list_wl_search[LENGTH_LIST_WL_SEARCH] = {0};
+bool wl_blocker_active = false;
+bool wl_blocker_debug = false;
+
+static void wakeup_source_deactivate(struct wakeup_source *ws);
+#endif
 /*
  * If set, the suspend/hibernate code will abort transitions to a sleep state
  * if wakeup events are registered during or immediately before the transition.
@@ -610,6 +620,49 @@ static void wakeup_source_activate(struct wakeup_source *ws)
 	trace_wakeup_source_activate(ws->name, cec);
 }
 
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+/*
+ * check_for_block - Check whether a wakeup source is on the Boeffla blocker list.
+ * @ws: Wakeup source to check.
+ *
+ * Returns true if @ws must be blocked. An active blocked source is deactivated.
+ */
+static bool check_for_block(struct wakeup_source *ws)
+{
+	char wakelock_name[52] = {0};
+	int length;
+
+	if (!ws || !ws->name)
+		return false;
+
+	if (wl_blocker_debug)
+		pr_info("Boeffla WL blocker: %s requested\n", ws->name);
+
+	if (!wl_blocker_active)
+		return false;
+
+	/* wakelock names handled have maximum length 50 and minimum 1 */
+	length = strlen(ws->name);
+	if (length > 50 || length < 1)
+		return false;
+
+	snprintf(wakelock_name, sizeof(wakelock_name), ";%s;", ws->name);
+	if (!strstr(list_wl_search, wakelock_name))
+		return false;
+
+	if (wl_blocker_debug)
+		pr_info("Boeffla WL blocker: %s blocked\n", ws->name);
+
+	if (ws->active) {
+		wakeup_source_deactivate(ws);
+		if (wl_blocker_debug)
+			pr_info("Boeffla WL blocker: %s killed\n", ws->name);
+	}
+
+	return true;
+}
+#endif
+
 /**
  * wakeup_source_report_event - Report wakeup event using the given source.
  * @ws: Wakeup source to report the event for.
@@ -617,6 +670,9 @@ static void wakeup_source_activate(struct wakeup_source *ws)
  */
 static void wakeup_source_report_event(struct wakeup_source *ws, bool hard)
 {
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+	if (!check_for_block(ws)) {
+#endif
 	ws->event_count++;
 	/* This is racy, but the counter is approximate anyway. */
 	if (events_check_enabled)
@@ -624,6 +680,9 @@ static void wakeup_source_report_event(struct wakeup_source *ws, bool hard)
 
 	if (!ws->active)
 		wakeup_source_activate(ws);
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+	}
+#endif
 
 	if (hard)
 		pm_system_wakeup();
@@ -915,6 +974,9 @@ void pm_print_active_wakeup_sources(void)
 	list_for_each_entry_rcu_locked(ws, &wakeup_sources, entry) {
 		if (ws->active) {
 			pm_pr_dbg("active wakeup source: %s\n", ws->name);
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+			if (!check_for_block(ws))
+#endif
 			active = 1;
 		} else if (!active &&
 			   (!last_activity_ws ||
