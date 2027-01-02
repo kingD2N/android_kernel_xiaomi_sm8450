@@ -27,6 +27,8 @@
 #include <linux/sched/task.h>
 #include <trace/hooks/mm.h>
 
+#include "internal.h"
+
 static struct bio *get_swap_bio(gfp_t gfp_flags,
 				struct page *page, bio_end_io_t end_io)
 {
@@ -220,6 +222,12 @@ int swap_writepage(struct page *page, struct writeback_control *wbc)
 		end_page_writeback(page);
 		goto out;
 	}
+	/*
+	 * zram compresses inline, which holds kswapd up from scanning and
+	 * unmapping; let kcompressd do the write when it can.
+	 */
+	if (kcompressd_store(page))
+		goto out;
 	ret = __swap_writepage(page, wbc, end_swap_bio_write);
 out:
 	return ret;

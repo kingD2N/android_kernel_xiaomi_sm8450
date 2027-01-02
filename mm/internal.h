@@ -668,4 +668,13 @@ struct migration_target_control {
 	gfp_t gfp_mask;
 };
 
+#ifdef CONFIG_KCOMPRESSD
+bool kcompressd_store(struct page *page);
+#else
+static inline bool kcompressd_store(struct page *page)
+{
+	return false;
+}
+#endif
+
 #endif	/* __MM_INTERNAL_H */

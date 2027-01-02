@@ -544,6 +544,17 @@ config MEM_SOFT_DIRTY
 
 	  See Documentation/admin-guide/mm/soft-dirty.rst for more details.
 
+config KCOMPRESSD
+	bool "Kcompressd: compress swap writes outside kswapd"
+	depends on SWAP
+	default n
+	help
+	  Let kswapd queue anonymous pages bound for a synchronous swap
+	  device (zram) to a per-node kcompressd thread, so compression
+	  does not stall page reclaim.
+
+	  If unsure, say N.
+
 config ZSWAP
 	bool "Compressed cache for swap pages (EXPERIMENTAL)"
 	depends on FRONTSWAP && CRYPTO=y
