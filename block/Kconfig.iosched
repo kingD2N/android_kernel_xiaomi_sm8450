@@ -39,6 +39,20 @@ config MQ_IOSCHED_DEFAULT_ADIOS
 	  Use ADIOS where mq-deadline would be picked. User space can still
 	  select another scheduler.
 
+config MQ_IOSCHED_SSG
+	tristate "SamSung Generic I/O scheduler"
+	default n
+	help
+	  SamSung Generic I/O scheduler.
+
+config MQ_IOSCHED_SSG_CGROUP
+	bool "Control Group for SamSung Generic I/O scheduler"
+	default n
+	depends on BLK_CGROUP
+	depends on MQ_IOSCHED_SSG
+	help
+	  Control Group for SamSung Generic I/O scheduler.
+
 config IOSCHED_BFQ
 	tristate "BFQ I/O scheduler"
 	help
